@@ -1306,7 +1306,7 @@ function begin() {
 function fitCover() {
   const { clientWidth: stageWidth, clientHeight: stageHeight } = document.querySelector('main');
   const portrait = stageWidth <= stageHeight;
-  const portraitZoom = stageHeight <= 620 ? 1.23 : 1.14;
+  const portraitZoom = 1.42;
   const scale = Math.max(stageWidth / 1672, stageHeight / 941) * (portrait ? portraitZoom : 1);
   const width = 1672 * scale;
   const height = 941 * scale;

@@ -547,7 +547,15 @@ progress::-moz-progress-bar { background: #607675; }
   .card-preview img { width: auto; max-height: min(42dvh, 320px); }
 }
 @media (max-width: 950px) and (orientation: portrait) {
-  .idle-copy h1 { width: min(68vw, 28svh, 370px); }
+  .idle-copy {
+    left: 50%; right: auto; transform: translateX(-50%);
+    width: 100%; text-align: center;
+    bottom: calc(var(--mobile-bottom) + 13svh);
+  }
+  .idle-copy h1 { width: min(68vw, 30svh, 380px); margin-inline: auto; }
+  #begin { margin-inline: auto; }
+  .title-fly { margin-left: 0; }
+  .perched-bird { left: 72.5%; width: 9.2%; }
   .story-frame { width: min(100%, 640px); height: auto; aspect-ratio: 16 / 9; }
   .story-frame video { min-width: 0; }
   .balance-layout { padding-top: calc(var(--mobile-top) + 16px); padding-bottom: calc(var(--mobile-bottom) + 68px); }
