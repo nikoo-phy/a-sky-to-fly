@@ -548,18 +548,11 @@ progress::-moz-progress-bar { background: #607675; }
 }
 @media (max-width: 950px) and (orientation: portrait) {
   .idle-copy {
-    top: auto; left: 50%; right: auto; transform: translateX(-50%);
+    left: 50%; right: auto; transform: translateX(-50%);
     width: 100%; text-align: center;
-    /* svh 在部分微信内核里不认，先给 vh 兜底再覆盖 */
-    bottom: calc(var(--mobile-bottom) + 13vh);
     bottom: calc(var(--mobile-bottom) + 13svh);
   }
-  .idle-copy h1 {
-    width: 64vw;
-    width: min(68vw, 30vh, 380px);
-    width: min(68vw, 30svh, 380px);
-    margin-inline: auto;
-  }
+  .idle-copy h1 { width: min(68vw, 30svh, 380px); margin-inline: auto; }
   #begin { margin-inline: auto; }
   .title-fly { margin-left: 0; }
   .perched-bird { left: 72.5%; width: 9.2%; }
