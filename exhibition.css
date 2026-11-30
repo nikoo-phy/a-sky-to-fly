@@ -300,8 +300,8 @@ progress::-moz-progress-bar { background: #607675; }
 .story-frame {
   --base-width: min(760px, 77vh);
   display: grid; place-items: center;
-  width: min(100%, calc(var(--base-width) + 2cm));
-  height: calc(var(--base-width) * 9 / 16 + 2cm);
+  width: min(100%, calc(var(--base-width) + 3.5cm));
+  height: calc(var(--base-width) * 9 / 16 + 3.5cm);
   max-height: 68vh;
   border: 1px solid #56635b; background: #0c100e;
 }

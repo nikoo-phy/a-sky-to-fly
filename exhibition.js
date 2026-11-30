@@ -1,11 +1,9 @@
 /* ==== media.js ==== */
-// Embedded cues edited from the supplied soundtrack.
+// Cues as separate files (new sound build ships WAV; shared clips stay mp3).
 window.SKY_MEDIA = {
+  balance: 'media/balance.wav',
   city: 'media/city.mp3',
   bird: 'media/bird.mp3',
-  fallRise: 'media/fallRise.mp3',
-  fallRiseReduced: 'media/fallRiseReduced.mp3',
-  featherPeak: 'media/featherPeak.mp3',
   impact: 'media/impact.mp3',
   blackout: 'media/blackout.mp3',
   design: 'media/design.mp3',
@@ -354,8 +352,7 @@ function paintFeather(ctx,x,y,len,angle,alpha,tint){
 }
 
 class Feathers {
-  constructor(pile,air,ground,onFull){
-    this.onFull=onFull;
+  constructor(pile,air,ground){
     this.pc=pile;
     this.ac=air;
     this.gc=ground;
@@ -468,9 +465,7 @@ class Feathers {
     const {gx,w,h,pileH}=this;
     const shallowest=Math.min(...pileH);
     this.deep=shallowest>h*.45;
-    const wasFull=this.full;
     this.full=shallowest>=h+9;
-    if(this.full && !wasFull) this.onFull();
     this.gc.parentElement.classList.toggle('covered',shallowest>h*.91);
     const deepest=pileH.reduce((m,v)=>v>m?v:m,0);
     // The pile only ever grows, so once it is drawn the solid mass below the
@@ -621,7 +616,7 @@ const DotPane = {
   fit() {
     const cv = this.cv || (this.cv = $('#decal-dots'));
     if (!cv) return;
-    const { clientWidth: w, clientHeight: h } = document.querySelector('main');
+    const w = innerWidth, h = innerHeight;
     if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(w * dpr);
@@ -1102,118 +1097,33 @@ let wipe;
 let feathers;
 let comingIn = false;
 let hasCracked = false;
-let featherPeakActive = false;
 let audioUnlocked = false;
-const sceneBeds = { journey: 'city', design: 'design', ending: 'design' };
+const sceneBeds = { idle: 'coverBirds', journey: 'city', fall: 'balance', design: 'design', ending: 'design' };
 
 function after(ms, task) {
   timers.push(setTimeout(task, ms));
 }
 
-const SoundContext = window.AudioContext || window.webkitAudioContext;
-const soundContext = SoundContext && location.protocol !== 'file:' ? new SoundContext() : null;
-
-// One audio context unlocked by the visitor's tap lets later animation cues
-// play on mobile even when their timing falls outside that tap.
-function createCue(src, loop) {
-  if (!soundContext) {
-    const audio = new Audio(src);
-    audio.preload = 'none';
-    audio.loop = loop;
-    return audio;
-  }
-
-  const gain = soundContext.createGain();
-  gain.connect(soundContext.destination);
-  let buffer;
-  let playback;
-  let offset = 0;
-  let startedAt = 0;
-  let request = 0;
-  let pending = false;
-
-  const cue = {
-    loop,
-    get paused() { return !playback && !pending; },
-    get currentTime() { return playback ? offset + soundContext.currentTime - startedAt : offset; },
-    set currentTime(value) { offset = value; },
-    get volume() { return gain.gain.value; },
-    set volume(value) { gain.gain.value = value; },
-    load() {
-      if (!buffer) {
-        buffer = fetch(src)
-          .then(response => {
-            if (!response.ok) throw new Error('Sound unavailable');
-            return response.arrayBuffer();
-          })
-          .then(bytes => soundContext.decodeAudioData(bytes))
-          .catch(error => {
-            buffer = undefined;
-            throw error;
-          });
-      }
-      return buffer;
-    },
-    async play() {
-      if (!cue.paused) return;
-      const playRequest = ++request;
-      pending = true;
-      try {
-        const decoded = await cue.load();
-        if (request !== playRequest || soundContext.state !== 'running') return;
-        const player = soundContext.createBufferSource();
-        player.buffer = decoded;
-        player.loop = loop;
-        player.connect(gain);
-        player.onended = () => {
-          if (playback === player) {
-            playback = undefined;
-            offset = 0;
-          }
-          player.disconnect();
-        };
-        playback = player;
-        startedAt = soundContext.currentTime;
-        player.start(startedAt, offset % decoded.duration);
-      } finally {
-        if (request === playRequest) pending = false;
-      }
-    },
-    pause() {
-      request++;
-      pending = false;
-      if (!playback) return;
-      offset = cue.currentTime;
-      const player = playback;
-      playback = undefined;
-      player.stop();
-    }
-  };
-  return cue;
-}
-
 for (const [key, src] of Object.entries(clips)) {
-  const loop = !['bird', 'impact', 'blackout', 'fallRise', 'fallRiseReduced'].includes(key);
-  soundtrack[key] = createCue(src, loop);
-}
-if (soundContext) {
-  for (const key of ['bird', 'city']) soundtrack[key].load().catch(() => {});
-}
-
-function resumeSoundContext() {
-  if (soundContext && soundContext.state !== 'running') {
-    soundContext.resume().then(syncBed).catch(() => {});
-  }
+  const audio = new Audio(src);
+  audio.preload = 'metadata';
+  audio.loop = !['bird', 'impact', 'blackout', 'balance'].includes(key);
+  soundtrack[key] = audio;
 }
 
+const coverBirds = new Audio(clips.bird);
+coverBirds.preload = 'metadata';
+coverBirds.loop = true;
+coverBirds.volume = .55;
+soundtrack.coverBirds = coverBirds;
 
 function syncBed() {
-  const key = scene === 'fall' && featherPeakActive ? 'featherPeak'
-    : scene === 'journey' && hasCracked ? null : sceneBeds[scene];
+  const key = scene === 'idle' && comingIn || scene === 'journey' && hasCracked
+    ? null : sceneBeds[scene];
   for (const [name, audio] of Object.entries(soundtrack)) {
-    if (!audio.loop) continue;
+    if (!audio.loop && name !== 'balance') continue;
     if (name !== key) stopClip(name);
-    else if (soundEnabled && audioUnlocked && audio.paused) playClip(name);
+    else if (soundEnabled && audioUnlocked && audio.paused && !audio.ended) playClip(name);
   }
 }
 
@@ -1253,9 +1163,6 @@ function changeScene(id, focusSelector) {
     video.pause();
     if (video.readyState) video.currentTime = 0;
   }
-  featherPeakActive = false;
-  stopClip('fallRise');
-  stopClip('fallRiseReduced');
   soundtrack.city.volume = 1;
   stopClip('impact');
   stopClip('blackout');
@@ -1276,6 +1183,7 @@ function changeScene(id, focusSelector) {
 function begin() {
   if (comingIn || scene !== 'idle') return;
   comingIn = true;
+  stopClip('coverBirds');
   const perch = $('#perched-bird');
   const origin = perch.getBoundingClientRect();
   const bird = $('#departure-bird');
@@ -1304,17 +1212,16 @@ function begin() {
 }
 
 function fitCover() {
-  const { clientWidth: stageWidth, clientHeight: stageHeight } = document.querySelector('main');
-  const portrait = stageWidth <= stageHeight;
+  const portrait = innerWidth <= innerHeight;
   const portraitZoom = 1.42;
-  const scale = Math.max(stageWidth / 1672, stageHeight / 941) * (portrait ? portraitZoom : 1);
+  const scale = Math.max(innerWidth / 1672, innerHeight / 941) * (portrait ? portraitZoom : 1);
   const width = 1672 * scale;
   const height = 941 * scale;
   Object.assign($('#cover-plane').style, {
     width: width + 'px',
     height: height + 'px',
-    left: (stageWidth - width) * (portrait ? .745 : .5) + 'px',
-    top: (stageHeight - height) * (portrait ? 1 : .5) + 'px'
+    left: (innerWidth - width) * (portrait ? .745 : .5) + 'px',
+    top: (innerHeight - height) * (portrait ? 1 : .5) + 'px'
   });
 }
 
@@ -1396,14 +1303,9 @@ function enterFall() {
   const segue = $('#segue-feather');
   const reduced = motion.matches;
   $('#fallbird').classList.add('go');
-  const rise = reduced ? 'fallRiseReduced' : 'fallRise';
-  playClip(rise);
   // Lay out the feather canvases and the balance while they are still off-screen, so the
   // first frame of the swing does not pay for canvas allocation and first paint.
-  feathers = new Feathers($('#featherPile'), $('#featherAir'), $('#featherGround'), () => {
-    featherPeakActive = false;
-    syncBed();
-  });
+  feathers = new Feathers($('#featherPile'), $('#featherAir'), $('#featherGround'));
   after(reduced ? 3600 : 7250, () => {
     const context = segue.getContext('2d');
     context.clearRect(0,0,120,120);
@@ -1415,9 +1317,6 @@ function enterFall() {
   after(reduced ? 4150 : 8240, () => {
     fall.classList.add('look-down');
     after(reduced ? 300 : 2330, () => {
-      stopClip(rise);
-      featherPeakActive = true;
-      syncBed();
       Balance.swing();
       feathers.start({ x: .54, y: .62, speed: .15, len: segue.clientWidth * .552, rot: .314, tint: 2 });
       segue.hidden = true;
@@ -1456,14 +1355,9 @@ video.addEventListener('error', () => {
 });
 
 function unlockSound() {
-  resumeSoundContext();
   if (!audioUnlocked) {
     audioUnlocked = true;
     syncBed();
-    showSoundState();
-    if (soundContext) {
-      for (const cue of Object.values(soundtrack)) cue.load().catch(() => {});
-    }
   }
 }
 
@@ -1476,7 +1370,7 @@ addEventListener('keydown', event => {
 
 soundButton.addEventListener('click', () => {
   soundEnabled = !audioUnlocked || autoplayBlocked || !soundEnabled;
-  unlockSound();
+  audioUnlocked = true;
   autoplayBlocked = false;
   video.muted = !soundEnabled;
   if (soundEnabled) syncBed();
@@ -1734,4 +1628,9 @@ fitCover();
 DotPane.fit();
 updatePager();
 showSoundState();
+playClip('coverBirds').then(played => {
+  if (!played) return;
+  audioUnlocked = true;
+  showSoundState();
+});
 
